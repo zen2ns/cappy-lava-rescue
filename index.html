@@ -267,15 +267,18 @@ function fmt(v) {
 }
 const seg = i => ({ t: COLORS[i].name, c: textCol(i) });
 
-function defaultHint() {
-  hint = [
-    [{ t: 'HOW TO READ A RESISTOR:', c: '#9fb0ff' }],
-    [{ t: 'BAND 1 = FIRST DIGIT', c: '#fff' }],
-    [{ t: 'BAND 2 = SECOND DIGIT', c: '#fff' }],
-    [{ t: 'BAND 3 = HOW MANY ZEROS', c: '#fff' }],
-    [{ t: 'k = ×1,000     M = ×1,000,000', c: '#ffd23f' }],
-    [{ t: 'CLICK A BUCKET TO PAINT!', c: '#7dd3ff' }],
-  ];
+// hint = null -> show the tip for the selected band; otherwise a message.
+// hintSticky messages (after a wrong answer) stay until the next puzzle.
+let hintSticky = false;
+function defaultHint() { hint = null; hintSticky = false; }
+const L = (t, c = '#fff') => [{ t, c }];
+const colorLine = (a, b, c) => [seg(a), { t: ' ' }, seg(b), { t: ' ' }, seg(c)];
+const TIPS = [['BAND 1 =', 'FIRST DIGIT'], ['BAND 2 =', 'SECOND DIGIT'], ['BAND 3 =', 'HOW MANY ZEROS']];
+function currentHint() {
+  if (hint) return hint;
+  if (!bands.includes(null)) return [L('ALL PAINTED!', '#7dff8a'), L('PULL THE LEVER →', '#ffd23f')];
+  const t = TIPS[sel];
+  return [L(t[0], '#ffd23f'), L(t[1])];
 }
 
 function newPuzzle() {
@@ -314,24 +317,19 @@ function paint(b, c) {
   const nx = bands.findIndex(v => v === null);
   const nw = wrongMarks.indexOf(true);
   sel = nx >= 0 ? nx : nw >= 0 ? nw : Math.min(b + 1, 2);
-  if (nx < 0) hint[5] = [{ t: 'NOW PULL THE LEVER! →', c: '#7dff8a' }];
+  if (!hintSticky) hint = null;
 }
 
 function pull() {
   if (state !== 'play' || celebrate > 0 || lever > 0.3) return;
   lever = 1; sfx('lever');
   if (bands.includes(null)) {
-    defaultHint();
-    hint[0] = [{ t: 'PAINT ALL 3 BANDS FIRST!', c: '#ffd23f' }];
+    if (!hintSticky) hint = [L('PAINT ALL', '#ffd23f'), L('3 BANDS FIRST!')];
     sel = bands.indexOf(null); shake = 0.3; return;
   }
   if (bands[0] === 0) {
-    hint = [
-      [{ t: "BAND 1 CAN'T BE BLACK!", c: '#ffd23f' }],
-      [{ t: 'BLACK = 0, AND A NUMBER NEVER', c: '#fff' }],
-      [{ t: 'STARTS WITH 0. TRY AGAIN!', c: '#fff' }],
-    ];
-    shake = 0.3; return;
+    if (!hintSticky) hint = [L("BAND 1 CAN'T", '#ffd23f'), L('BE BLACK!')];
+    sel = 0; shake = 0.3; return;
   }
   const { d1, d2, m, v } = puzzle;
   const made = (bands[0] * 10 + bands[1]) * Math.pow(10, bands[2]);
@@ -344,12 +342,8 @@ function pull() {
     for (let i = 0; i < 3; i++) burst(BX[i], 88, COLORS[bands[i]].c, 16, 90, 160);
     for (let i = 0; i < 6; i++) floats.push({ s: '♥', x: CAP_X + 10 + ri(40), y: capTop() - 4 + ri(10), c: '#ff7aa8', sc: 1, life: 1 + Math.random() });
     speech = { s: ['WHEE!', 'THANKS!', 'YAY!', 'PHEW!'][ri(4)], life: 1.5 };
-    hint = [
-      [{ t: 'CORRECT! CAPY GOES UP!', c: '#7dff8a' }],
-      [{ t: fmt(v) + (v >= 1000 ? ' = ' + commas(v) + ' Ω' : ''), c: '#ffd23f' }],
-      [{ t: d1 + ' ' + d2 + (m ? ' + ' + '0'.repeat(m) : ' + NO ZEROS'), c: '#fff' }],
-      [seg(d1), { t: ' ' }, seg(d2), { t: ' ' }, seg(m)],
-    ];
+    hint = [L('YES! GREAT JOB!', '#7dff8a'), colorLine(d1, d2, m)];
+    hintSticky = true;
   } else {
     wrongCount++;
     wrongMarks = [bands[0] !== d1, bands[1] !== d2, bands[2] !== m];
@@ -357,14 +351,9 @@ function pull() {
     sfx('bad');
     speech = { s: 'EEK!', life: 1.2 };
     addFloat('OOPS!', 330, 60, '#ff6b6b', 2);
-    hint = [
-      [{ t: 'OOPS! CAPY SLIPPED DOWN!', c: '#ff6b6b' }],
-      [{ t: fmt(v) + (v >= 1000 ? ' = ' + commas(v) + ' Ω' : ''), c: '#ffd23f' }],
-      [{ t: 'DIGITS: ' + d1 + ' AND ' + d2, c: '#fff' }],
-      [{ t: m === 0 ? 'THEN NO ZEROS AT ALL' : 'THEN ' + m + ' ZERO' + (m > 1 ? 'S' : '') + ' (' + '0'.repeat(m) + ')', c: '#fff' }],
-    ];
-    if (wrongCount >= 2) hint.push([{ t: 'COLORS: ', c: '#9fb0ff' }, seg(d1), { t: ' ' }, seg(d2), { t: ' ' }, seg(m)]);
-    else hint.push([{ t: 'FIX THE BANDS WITH AN X', c: '#7dd3ff' }]);
+    hint = [L('OOPS! TRY AGAIN', '#ff6b6b'), L(d1 + ' ' + d2 + (m ? ' + ' + '0'.repeat(m) : ' + NO ZEROS'))];
+    if (wrongCount >= 2) hint.push(colorLine(d1, d2, m));
+    hintSticky = true;
     sel = wrongMarks.indexOf(true);
   }
 }
@@ -555,10 +544,10 @@ function drawHUD() {
 
 function drawTarget() {
   panel(190, 18, 280, 37);
-  text('MAKE THIS RESISTOR:', 330, 21, '#9fb0ff', 1, 'c');
   if (!puzzle) return;
-  text(fmt(puzzle.v), 330, 29, '#ffd23f', 3, 'c', '#5a3a00');
-  if (puzzle.v >= 1000) text('= ' + commas(puzzle.v) + ' Ω', 330, 46, '#c7cff5', 1, 'c');
+  const big = puzzle.v >= 1000;
+  text(fmt(puzzle.v), 330, big ? 22 : 29, '#ffd23f', 3, 'c', '#5a3a00');
+  if (big) text('= ' + commas(puzzle.v) + ' Ω', 330, 41, '#c7cff5', 2, 'c', '#000');
 }
 
 function bandRect(x, col, fh) {
@@ -607,16 +596,10 @@ function drawResistor() {
   }
 
   // labels
-  const names = ['1ST', '2ND', 'ZEROS', 'TOL.'];
-  for (let i = 0; i < 4; i++) {
-    text(names[i], BX[i], 113, i === sel && state === 'play' ? '#ffd23f' : '#7d89b8', 1, 'c');
-    if (i === 3) text('±5%', BX[i], 121, GOLD.c, 1, 'c');
-    else if (bands[i] === null) text('?', BX[i], 121, '#55608a', 1, 'c');
-    else text(String(bands[i]), BX[i], 121, textCol(bands[i]), 1, 'c', '#000');
+  // just the number each painted band stands for, big, under the band
+  for (let i = 0; i < 3; i++) {
+    if (bands[i] !== null) text(String(bands[i]), BX[i] + ox, 116, textCol(bands[i]), 2, 'c', '#000');
   }
-  let made = 'YOU MADE:  ...';
-  if (!bands.includes(null)) made = 'YOU MADE:  ' + fmt((bands[0] * 10 + bands[1]) * Math.pow(10, bands[2]));
-  text(made, 330, 131, '#e6e9f5', 1, 'c', '#000');
 }
 
 function drawPots() {
@@ -644,11 +627,14 @@ function drawPots() {
 
 function drawHint() {
   panel(188, 190, 206, 76);
-  let y = 196;
-  for (const line of hint) {
-    let x = 194;
-    for (const s of line) { text(s.t, x, y, s.c || '#fff'); x += textW(s.t) + (s.t.endsWith(' ') ? 4 : 1); }
-    y += 10;
+  const lines = currentHint();
+  const segW = s => textW(s.t, 2) + 2;
+  let y = lines.length >= 3 ? 199 : 207;
+  for (const line of lines) {
+    const total = line.reduce((a, s) => a + segW(s), 0) - 2;
+    let x = 291 - Math.floor(total / 2);
+    for (const s of line) { text(s.t, x, y, s.c || '#fff', 2, 'l', '#000'); x += segW(s); }
+    y += 20;
   }
 }
 
