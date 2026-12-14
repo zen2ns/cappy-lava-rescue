@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Capy Lava Rescue - Resistor Color Code Game</title>
+<title>Cappy Lava Rescue - Resistor Color Code Game</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0a14; overflow: hidden; touch-action: none; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -660,7 +660,7 @@ function drawLever() {
 function drawTitle() {
   ctx.fillStyle = 'rgba(8,6,16,0.82)'; ctx.fillRect(0, 0, W, H);
   panel(50, 14, 380, 242, '#ff8a24');
-  text('CAPY LAVA RESCUE', 240, 24, '#ffb02e', 3, 'c', '#6a1a00');
+  text('CAPPY LAVA RESCUE', 240, 24, '#ffb02e', 3, 'c', '#6a1a00');
   text('SAVE THE CAPYBARA FROM THE LAVA!', 240, 44, '#9fb0ff', 2, 'c', '#000');
   // three big, short steps
   const steps = ['READ THE NUMBER', 'PAINT THE BANDS', 'PULL THE LEVER!'];
@@ -678,7 +678,7 @@ function drawTitle() {
     text(String(i), x + 12, 125, i >= 3 && i !== 5 && i !== 6 && i !== 7 ? '#1a1a1a' : '#ffffff', 2, 'c');
     text(COLORS[i].name, x + 12, 142, textCol(i), 1, 'c');
   }
-  text('RIGHT ANSWER = CAPY GOES UP!', 240, 160, '#7dff8a', 2, 'c', '#003a10');
+  text('RIGHT ANSWER = CAPPY GOES UP!', 240, 160, '#7dff8a', 2, 'c', '#003a10');
   if (best > 0) text('BEST TIME: ' + mmss(best), 240, 184, '#ffd23f', 1, 'c');
   text('CLICK TO START!', 240, 216, Math.floor(gt * 2) % 2 ? '#ffffff' : '#7dff8a', 3, 'c', '#003a10');
 }
@@ -687,8 +687,8 @@ function drawOver() {
   ctx.fillStyle = 'rgba(8,6,16,0.72)'; ctx.fillRect(0, 0, W, H);
   panel(90, 40, 300, 190, '#ff5a3c');
   text('OH NO! HOT BATH!', 240, 52, '#ff7a4a', 3, 'c', '#4a0a00');
-  text("DON'T WORRY, CAPY IS OK... JUST A LITTLE TOASTY!", 240, 74, '#c7cff5', 1, 'c');
-  text('YOU KEPT CAPY SAFE FOR', 240, 92, '#ffffff', 1, 'c');
+  text("DON'T WORRY, CAPPY IS OK... JUST A LITTLE TOASTY!", 240, 74, '#c7cff5', 1, 'c');
+  text('YOU KEPT CAPPY SAFE FOR', 240, 92, '#ffffff', 1, 'c');
   text(mmss(time), 240, 102, '#7dff8a', 3, 'c', '#003a10');
   text('RESISTORS SOLVED: ' + solved, 240, 126, '#ffd23f', 2, 'c', '#000');
   text('BEST TIME: ' + mmss(best), 240, 146, '#c7cff5', 1, 'c');
