@@ -672,35 +672,29 @@ function drawLever() {
 
 /* ---------------- draw: overlays ---------------- */
 function drawTitle() {
-  ctx.fillStyle = 'rgba(8,6,16,0.78)'; ctx.fillRect(0, 0, W, H);
-  panel(50, 16, 380, 238, '#ff8a24');
-  text('CAPY LAVA RESCUE', 240, 26, '#ffb02e', 3, 'c', '#6a1a00');
-  text('A RESISTOR COLOR CODE GAME', 240, 47, '#9fb0ff', 1, 'c');
-  const L = [
-    ['THE CAPYBARA IS SLOWLY BEING LOWERED INTO THE LAVA!', '#ffffff'],
-    ['READ THE OHMS (Ω) VALUE, THEN PAINT THE 3 BANDS', '#ffffff'],
-    ['BY CLICKING OR DRAGGING THE PAINT BUCKETS.', '#ffffff'],
-    ['PULL THE LEVER: RIGHT ANSWER = CAPY GOES UP!', '#7dff8a'],
-  ];
-  L.forEach((l, i) => text(l[0], 240, 60 + i * 9, l[1], 1, 'c'));
-  // color legend
+  ctx.fillStyle = 'rgba(8,6,16,0.82)'; ctx.fillRect(0, 0, W, H);
+  panel(50, 14, 380, 242, '#ff8a24');
+  text('CAPY LAVA RESCUE', 240, 24, '#ffb02e', 3, 'c', '#6a1a00');
+  text('SAVE THE CAPYBARA FROM THE LAVA!', 240, 44, '#9fb0ff', 2, 'c', '#000');
+  // three big, short steps
+  const steps = ['READ THE NUMBER', 'PAINT THE BANDS', 'PULL THE LEVER!'];
+  steps.forEach((s, i) => {
+    const y = 62 + i * 15;
+    text((i + 1) + '.', 150, y, '#ffd23f', 2, 'l', '#000');
+    text(s, 170, y, '#ffffff', 2, 'l', '#000');
+  });
+  // color chart
+  text('COLOR CHART', 240, 112, '#9fb0ff', 1, 'c');
   for (let i = 0; i < 10; i++) {
     const x = 102 + i * 28;
-    rect(x - 1, 101, 26, 18, '#0b0d14');
-    rect(x, 102, 24, 16, COLORS[i].c); rect(x, 102, 24, 2, COLORS[i].hi);
-    text(String(i), x + 12, 105, i >= 3 && i !== 5 && i !== 6 && i !== 7 ? '#1a1a1a' : '#ffffff', 2, 'c');
-    text(COLORS[i].name, x + 12, 122, textCol(i), 1, 'c');
+    rect(x - 1, 121, 26, 18, '#0b0d14');
+    rect(x, 122, 24, 16, COLORS[i].c); rect(x, 122, 24, 2, COLORS[i].hi);
+    text(String(i), x + 12, 125, i >= 3 && i !== 5 && i !== 6 && i !== 7 ? '#1a1a1a' : '#ffffff', 2, 'c');
+    text(COLORS[i].name, x + 12, 142, textCol(i), 1, 'c');
   }
-  text('BAND 1 = 1ST DIGIT   BAND 2 = 2ND DIGIT   BAND 3 = # OF ZEROS', 240, 136, '#ffd23f', 1, 'c');
-  text('EXAMPLE:  4.7 kΩ = 4,700 Ω = 4  7  +  00', 240, 150, '#c7cff5', 1, 'c');
-  const ex = [[4, 'YELLOW'], [7, 'VIOLET'], [2, 'RED']];
-  let x = 240 - 70;
-  text('→', x - 10, 162, '#c7cff5');
-  ex.forEach(([d, n]) => { text(n, x, 162, COLORS[d].c, 1, 'l', '#000'); x += textW(n) + 8; });
-  text('(2 ZEROS = RED)', x, 162, '#c7cff5');
-  text('KEYS: 0-9 PAINT, ← → PICK BAND, ENTER PULLS, M = SOUND', 240, 180, '#7d89b8', 1, 'c');
-  if (best > 0) text('BEST TIME: ' + mmss(best), 240, 195, '#ffd23f', 1, 'c');
-  if (Math.floor(gt * 2) % 2) text('CLICK TO START!', 240, 222, '#7dff8a', 2, 'c', '#003a10');
+  text('RIGHT ANSWER = CAPY GOES UP!', 240, 160, '#7dff8a', 2, 'c', '#003a10');
+  if (best > 0) text('BEST TIME: ' + mmss(best), 240, 184, '#ffd23f', 1, 'c');
+  text('CLICK TO START!', 240, 216, Math.floor(gt * 2) % 2 ? '#ffffff' : '#7dff8a', 3, 'c', '#003a10');
 }
 
 function drawOver() {
