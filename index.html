@@ -428,7 +428,7 @@ function update(dt) {
     return true;
   });
 
-  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; }
+  for (const p of parts) { if (p.cave === undefined) p.cave = p.x < 180; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; }
   parts = parts.filter(p => p.life > 0);
   for (const f of floats) { f.y -= 18 * dt; f.life -= dt; }
   floats = floats.filter(f => f.life > 0);
@@ -499,7 +499,7 @@ function drawScene() {
   // engineering hard hat
   ctx.drawImage(hardHat, CAP_X + 26, top - 8, hardHat.width * 2, hardHat.height * 2);
 
-  drawLava();
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 176, H); ctx.clip(); drawLava(); ctx.restore();
 
   // danger flash
   if (state === 'play' && h < 0.22 && Math.floor(gt * 4) % 2) {
@@ -715,7 +715,8 @@ function drawOver() {
 function draw() {
   drawScene();
   drawHUD(); drawTarget(); drawResistor(); drawPots(); drawHint(); drawLever();
-  for (const p of parts) rect(Math.round(p.x), Math.round(p.y), p.s, p.s, p.c);
+  // cave particles stay left of the pillar; puzzle particles stay right of it
+  for (const p of parts) { if (p.cave ? p.x > 175 - p.s : p.x < 184) continue; rect(Math.round(p.x), Math.round(p.y), p.s, p.s, p.c); }
   for (const f of floats) {
     ctx.globalAlpha = Math.min(1, f.life);
     text(f.s, f.x, Math.round(f.y), f.c, f.sc, 'c', '#000');
