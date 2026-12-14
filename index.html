@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Cappy Lava Rescue - Resistor Color Code Game</title>
+<title>Cappy Lava Rescue by CIRQ - Resistor Color Code Game</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0a14; overflow: hidden; touch-action: none; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -663,6 +663,14 @@ function drawLever() {
 }
 
 /* ---------------- draw: overlays ---------------- */
+// team credit: small "A GAME BY" + big "CIRQ", centered on cx
+function drawBrand(cx, y) {
+  const a = 'A GAME BY', wa = textW(a, 2), wb = textW('CIRQ', 2);
+  const x = Math.round(cx - (wa + 8 + wb) / 2);
+  text(a, x, y, '#9fb0ff', 2, 'l', '#000');
+  text('CIRQ', x + wa + 8, y, '#ffd23f', 2, 'l', '#000');
+}
+
 function drawTitle() {
   ctx.fillStyle = 'rgba(8,6,16,0.82)'; ctx.fillRect(0, 0, W, H);
   panel(50, 14, 380, 242, '#ff8a24');
@@ -687,6 +695,7 @@ function drawTitle() {
   text('RIGHT ANSWER = CAPPY GOES UP!', 240, 160, '#7dff8a', 2, 'c', '#003a10');
   if (best > 0) text('BEST TIME: ' + mmss(best), 240, 184, '#ffd23f', 1, 'c');
   text('CLICK TO START!', 240, 216, Math.floor(gt * 2) % 2 ? '#ffffff' : '#7dff8a', 3, 'c', '#003a10');
+  drawBrand(240, 238);
 }
 
 function drawOver() {
@@ -700,6 +709,7 @@ function drawOver() {
   text('BEST TIME: ' + mmss(best), 240, 146, '#c7cff5', 1, 'c');
   if (newBest && Math.floor(gt * 4) % 2) text('★ NEW BEST! ★'.replace(/★/g, '♥'), 240, 158, '#ff7aa8', 2, 'c', '#000');
   if (overT > 0.8 && Math.floor(gt * 2) % 2) text('CLICK TO TRY AGAIN', 240, 200, '#ffffff', 2, 'c', '#000');
+  drawBrand(240, 214);
 }
 
 function draw() {
