@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Capy Lava Rescue - Resistor Color Code Game</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0a14; overflow: hidden; touch-action: none; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="480" height="270"></canvas>
+<script>
+"use strict";
+const W = 480, H = 270;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  const k = s >= 1 ? Math.floor(s) : s;
+  cv.style.width = (W * k) + 'px';
+  cv.style.height = (H * k) + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const ri = n => Math.floor(Math.random() * n);
+let seed = 7;
+const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/* ---------------- colors ---------------- */
+const COLORS = [
+  { name: 'BLACK',  c: '#1a1a1a', hi: '#444444' },
+  { name: 'BROWN',  c: '#7a4320', hi: '#a0602f' },
+  { name: 'RED',    c: '#d62828', hi: '#f26060' },
+  { name: 'ORANGE', c: '#f77f00', hi: '#ffab4a' },
+  { name: 'YELLOW', c: '#fcd116', hi: '#fff27a' },
+  { name: 'GREEN',  c: '#2a9d3f', hi: '#5cc96b' },
+  { name: 'BLUE',   c: '#1f5fd6', hi: '#5a8ef5' },
+  { name: 'VIOLET', c: '#8338c4', hi: '#ae6ae8' },
+  { name: 'GREY',   c: '#8a8a8a', hi: '#b8b8b8' },
+  { name: 'WHITE',  c: '#f0f0f0', hi: '#ffffff' },
+];
+const GOLD = { c: '#c9a227', hi: '#f0d465' };
+const textCol = i => (i === 0 ? '#8c8c8c' : COLORS[i].c);
+
+/* ---------------- pixel font ---------------- */
+const FDEF = {
+  '0':'111,101,101,101,111','1':'010,110,010,010,111','2':'111,001,111,100,111','3':'111,001,111,001,111',
+  '4':'101,101,111,001,001','5':'111,100,111,001,111','6':'111,100,111,101,111','7':'111,001,010,010,010',
+  '8':'111,101,111,101,111','9':'111,101,111,001,111',
+  'A':'010,101,111,101,101','B':'110,101,110,101,110','C':'011,100,100,100,011','D':'110,101,101,101,110',
+  'E':'111,100,110,100,111','F':'111,100,110,100,100','G':'011,100,101,101,011','H':'101,101,111,101,101',
+  'I':'111,010,010,010,111','J':'001,001,001,101,010','K':'101,101,110,101,101','L':'100,100,100,100,111',
+  'M':'10001,11011,10101,10001,10001','N':'1001,1101,1011,1001,1001','O':'010,101,101,101,010','P':'110,101,110,100,100',
+  'Q':'010,101,101,110,011','R':'110,101,110,101,101','S':'011,100,010,001,110','T':'111,010,010,010,010',
+  'U':'101,101,101,101,111','V':'101,101,101,101,010','W':'10001,10001,10101,11011,10001','X':'101,101,010,101,101',
+  'Y':'101,101,010,010,010','Z':'111,001,010,100,111',
+  'k':'100,101,110,101,101',
+  '.':'0,0,0,0,1',',':'00,00,00,01,10',':':'0,1,0,1,0','!':'1,1,1,0,1','?':'111,001,010,000,010',
+  '-':'000,000,111,000,000','+':'000,010,111,010,000','=':'000,111,000,111,000','/':'001,001,010,100,100',
+  "'":'1,1,0,0,0','(':'01,10,10,10,01',')':'10,01,01,01,10','%':'101,001,010,100,101','#':'101,111,101,111,101',
+  '×':'000,101,010,101,000','±':'010,111,010,000,111',
+  'Ω':'01110,10001,10001,01010,11011','♥':'01010,11111,11111,01110,00100','→':'00100,00010,11111,00010,00100','←':'00100,01000,11111,01000,00100',
+};
+const FONT = {};
+for (const k in FDEF) FONT[k] = FDEF[k].split(',');
+
+function glyphW(ch) { return ch === ' ' ? 3 : (FONT[ch] || FONT['?'])[0].length; }
+function textW(s, sc = 1) {
+  s = String(s); let w = 0;
+  for (const ch of s) w += glyphW(ch) + 1;
+  return Math.max(0, w - 1) * sc;
+}
+function drawStr(s, x, y, col, sc) {
+  ctx.fillStyle = col;
+  for (const ch of s) {
+    if (ch === ' ') { x += 4 * sc; continue; }
+    const g = FONT[ch] || FONT['?'];
+    for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++)
+      if (g[r][c] === '1') ctx.fillRect(x + c * sc, y + r * sc, sc, sc);
+    x += (g[0].length + 1) * sc;
+  }
+}
+function text(s, x, y, col = '#fff', sc = 1, align = 'l', sh = null) {
+  s = String(s);
+  const w = textW(s, sc);
+  x = Math.round(align === 'c' ? x - w / 2 : align === 'r' ? x - w : x);
+  if (sh) drawStr(s, x + sc, y + sc, sh, sc);
+  drawStr(s, x, y, col, sc);
+}
+
+/* ---------------- sprites ---------------- */
+function makeSprite(rows, pal, outline) {
+  const h = rows.length, w = rows[0].length;
+  const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2;
+  const g = c.getContext('2d');
+  const filled = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] !== '.';
+  if (outline) {
+    g.fillStyle = outline;
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+      if (filled(x, y)) continue;
+      if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) g.fillRect(x + 1, y + 1, 1, 1);
+    }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x];
+    if (ch !== '.') { g.fillStyle = pal[ch]; g.fillRect(x + 1, y + 1, 1, 1); }
+  }
+  return c;
+}
+const CAPY_TOP = [
+  ".................ee.......",
+  "..........bbbbbbbbhhhhh...",
+  ".......bbbbbbbbbbbhhhhhh..",
+  ".....bbbbbbbbbbbbbhhhkhhh.",
+  "...bbbbbbbbbbbbbbbhhhhhhhh",
+  "..bbbbbbbbbbbbbbbbhhhhhhhn",
+  "..bbbbbbbbbbbbbbbbhhhhhhhh",
+  "..bbbbbbbbbbbbbbbbbhhhhhh.",
+  "..lbbbbbbbbbbbbbbbbbmhh...",
+  "...lbbbbbbbbbbbbbbbll.....",
+  "....llllllllllllllll......",
+];
+const LEGS_A = ["....bb..bb......bb..bb....", "....bb..bb......bb..bb...."];
+const LEGS_B = [".....bb..bb......bb..bb...", "...bb..bb......bb..bb....."];
+const PAL_CAPY = { b: '#a0673a', h: '#b37848', l: '#c99a62', e: '#6b4022', k: '#120904', n: '#3b2412', m: '#7a4a25' };
+const PAL_HOT  = { b: '#d0583a', h: '#e0684a', l: '#f08a62', e: '#8b2a12', k: '#120904', n: '#5b1a08', m: '#9a3a1a' };
+const capyA = makeSprite([...CAPY_TOP, ...LEGS_A], PAL_CAPY, '#2a1608');
+const capyB = makeSprite([...CAPY_TOP, ...LEGS_B], PAL_CAPY, '#2a1608');
+const capyHotA = makeSprite([...CAPY_TOP, ...LEGS_A], PAL_HOT, '#3a0e04');
+const capyHotB = makeSprite([...CAPY_TOP, ...LEGS_B], PAL_HOT, '#3a0e04');
+const orange = makeSprite(["..g.", ".oog", "oooo", "oooo", ".oo."], { o: '#ff9a1f', g: '#3fa34d' }, '#5a2a00');
+
+/* ---------------- drawing helpers ---------------- */
+function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+function rrect(x, y, w, h, c) {
+  ctx.fillStyle = c;
+  ctx.fillRect(x + 2, y, w - 4, h); ctx.fillRect(x + 1, y + 1, w - 2, h - 2); ctx.fillRect(x, y + 2, w, h - 4);
+}
+function fillCircle(cx, cy, r, c) {
+  ctx.fillStyle = c;
+  for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy)); ctx.fillRect(cx - w, cy + dy, 2 * w + 1, 1); }
+}
+function thickLine(x0, y0, x1, y1, c, t = 3) {
+  ctx.fillStyle = c;
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 2);
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+    ctx.fillRect(Math.round(x - t / 2), Math.round(y - t / 2), t, t);
+  }
+}
+function panel(x, y, w, h, border = '#6a7bbf') {
+  rect(x - 1, y - 1, w + 2, h + 2, '#070a14');
+  rect(x, y, w, h, border);
+  rect(x + 2, y + 2, w - 4, h - 4, '#10162b');
+}
+
+/* ---------------- static background ---------------- */
+const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+(function () {
+  const g = bg.getContext('2d');
+  g.fillStyle = '#2a1520'; g.fillRect(0, 0, 176, H);
+  for (let i = 0; i < 280; i++) {
+    g.fillStyle = srand() < .5 ? '#361c2a' : '#200f18';
+    g.fillRect(Math.floor(srand() * 176), Math.floor(srand() * H), 2 + Math.floor(srand() * 3), 2);
+  }
+  for (let y = 120; y < 230; y += 6) {
+    const a = Math.pow((y - 120) / 110, 2) * 0.4;
+    g.fillStyle = `rgba(255,100,30,${a.toFixed(3)})`; g.fillRect(0, y, 176, 6);
+  }
+  g.fillStyle = '#170a10'; g.fillRect(0, 0, 176, 8);
+  for (let x = 0; x < 176; x += 12) {
+    const len = 3 + Math.floor(srand() * 12);
+    for (let k = 0; k < len; k++) {
+      const w = Math.max(1, Math.round((len - k) / len * 6));
+      g.fillRect(x + 6 - Math.floor(w / 2), 8 + k, w, 1);
+    }
+  }
+  // crane beam
+  g.fillStyle = '#22252e'; [18, 58, 98].forEach(x => g.fillRect(x, 3, 2, 7));
+  g.fillStyle = '#3a2412'; g.fillRect(8, 9, 98, 9);
+  g.fillStyle = '#7a5230'; g.fillRect(9, 10, 96, 6);
+  g.fillStyle = '#9a6a40'; g.fillRect(9, 10, 96, 1);
+  g.fillStyle = '#5e3d22'; for (let x = 14; x < 102; x += 13) g.fillRect(x, 12, 6, 1);
+  // crank & pulley brackets
+  g.fillStyle = '#4b5164'; g.fillRect(21, 17, 3, 12); g.fillRect(87, 17, 3, 8);
+  // divider pillar
+  g.fillStyle = '#3d4566'; g.fillRect(176, 0, 8, H);
+  g.fillStyle = '#5a6488'; g.fillRect(177, 0, 1, H);
+  g.fillStyle = '#262c44'; g.fillRect(183, 0, 1, H);
+  g.fillStyle = '#8a94b8'; for (let y = 8; y < H; y += 24) g.fillRect(179, y, 2, 2);
+  // right wall bricks
+  g.fillStyle = '#1b2138'; g.fillRect(184, 0, W - 184, H);
+  g.fillStyle = '#161b2f';
+  for (let y = 0; y < H; y += 10) {
+    g.fillRect(184, y, W - 184, 1);
+    for (let x = 184 + ((y / 10) % 2 ? 10 : 0); x < W; x += 20) g.fillRect(x, y, 1, 10);
+  }
+})();
+
+/* ---------------- audio ---------------- */
+let actx = null, muted = false;
+function ensureAudio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function tone(f, d, type, vol, slide = 0, delay = 0) {
+  const t0 = actx.currentTime + delay;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), t0 + d);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + d + 0.02);
+}
+function noise(d, vol) {
+  const len = Math.floor(actx.sampleRate * d);
+  const buf = actx.createBuffer(1, len, actx.sampleRate), a = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = actx.createBufferSource(); s.buffer = buf;
+  const g = actx.createGain(); g.gain.value = vol;
+  s.connect(g); g.connect(actx.destination); s.start();
+}
+function sfx(n) {
+  if (muted || !actx) return;
+  switch (n) {
+    case 'splat': tone(240, 0.1, 'triangle', 0.14, -160); noise(0.07, 0.06); break;
+    case 'tick': tone(700, 0.04, 'square', 0.04); break;
+    case 'lever': tone(130, 0.1, 'square', 0.06, -50); noise(0.05, 0.05); break;
+    case 'good': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'square', 0.05, 0, i * 0.08)); break;
+    case 'bad': tone(200, 0.4, 'sawtooth', 0.06, -110); break;
+    case 'clank': tone(850 + Math.random() * 250, 0.03, 'square', 0.025); break;
+    case 'splash': noise(0.6, 0.15); tone(320, 0.6, 'sine', 0.1, -260); break;
+    case 'pop': tone(90 + Math.random() * 60, 0.05, 'sine', 0.035, 80); break;
+    case 'warn': tone(880, 0.07, 'square', 0.025); break;
+    case 'start': [392, 523, 659].forEach((f, i) => tone(f, 0.12, 'square', 0.05, 0, i * 0.07)); break;
+  }
+}
+
+/* ---------------- game state ---------------- */
+let state = 'title', gt = 0, time = 0, solved = 0;
+let best = 0, newBest = false;
+try { best = +(localStorage.getItem('capyBest') || 0); } catch (e) { }
+let h = 0.75, rise = 0, fall = 1 / 45;
+let puzzle = null, bands = [null, null, null], fills = [1, 1, 1], sel = 0;
+let wrongMarks = [false, false, false], wrongCount = 0;
+let shake = 0, lever = 0, overT = 0, dunkT = 0, celebrate = 0;
+let parts = [], floats = [], bubbles = [];
+let hint = [];
+let hover = null, drag = null, pointer = { x: 0, y: 0 };
+let speech = null, clankT = 0, warnT = 0, bubbleT = 0, sweatT = 0, blinkT = 3;
+
+const BX = [276, 302, 328, 380];
+const CAP_X = 70, CHX = 94, LAVA = 226;
+
+const pad2 = n => (n < 10 ? '0' : '') + n;
+const mmss = s => Math.floor(s / 60) + ':' + pad2(Math.floor(s % 60));
+const trimN = x => String(parseFloat(x.toFixed(3)));
+const commas = v => v.toLocaleString('en-US');
+function fmt(v) {
+  if (v >= 1e6) return trimN(v / 1e6) + ' MΩ';
+  if (v >= 1e3) return trimN(v / 1e3) + ' kΩ';
+  return v + ' Ω';
+}
+const seg = i => ({ t: COLORS[i].name, c: textCol(i) });
+
+function defaultHint() {
+  hint = [
+    [{ t: 'HOW TO READ A RESISTOR:', c: '#9fb0ff' }],
+    [{ t: 'BAND 1 = FIRST DIGIT', c: '#fff' }],
+    [{ t: 'BAND 2 = SECOND DIGIT', c: '#fff' }],
+    [{ t: 'BAND 3 = HOW MANY ZEROS', c: '#fff' }],
+    [{ t: 'k = ×1,000     M = ×1,000,000', c: '#ffd23f' }],
+    [{ t: 'CLICK A BUCKET TO PAINT!', c: '#7dd3ff' }],
+  ];
+}
+
+function newPuzzle() {
+  const maxM = Math.min(1 + Math.floor(solved / 2), 6);
+  let p;
+  do { p = { d1: 1 + ri(9), d2: ri(10), m: ri(maxM + 1) }; }
+  while (puzzle && p.d1 === puzzle.d1 && p.d2 === puzzle.d2 && p.m === puzzle.m);
+  p.v = (p.d1 * 10 + p.d2) * Math.pow(10, p.m);
+  puzzle = p;
+  bands = [null, null, null]; fills = [1, 1, 1]; sel = 0;
+  wrongMarks = [false, false, false]; wrongCount = 0;
+  defaultHint();
+}
+
+function startGame() {
+  state = 'play'; time = 0; solved = 0; h = 0.8; rise = 0; fall = 1 / 45;
+  puzzle = null; newPuzzle(); parts = []; floats = []; celebrate = 0; newBest = false;
+  speech = { s: 'HELP ME!', life: 2.5 };
+  sfx('start');
+}
+
+function addFloat(s, x, y, c, sc = 1) { floats.push({ s, x, y, c, sc, life: 1.4 }); }
+function burst(x, y, col, n, spd = 60, grav = 120) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = spd * (0.3 + Math.random());
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.4, g: grav, life: 0.5 + Math.random() * 0.5, c: col, s: 1 + ri(2) });
+  }
+}
+
+function paint(b, c) {
+  if (state !== 'play' || celebrate > 0) return;
+  bands[b] = c; fills[b] = 0; wrongMarks[b] = false;
+  burst(BX[b], 88, COLORS[c].c, 14, 70, 200);
+  burst(BX[b], 88, COLORS[c].hi, 6, 50, 200);
+  sfx('splat');
+  const nx = bands.findIndex(v => v === null);
+  const nw = wrongMarks.indexOf(true);
+  sel = nx >= 0 ? nx : nw >= 0 ? nw : Math.min(b + 1, 2);
+  if (nx < 0) hint[5] = [{ t: 'NOW PULL THE LEVER! →', c: '#7dff8a' }];
+}
+
+function pull() {
+  if (state !== 'play' || celebrate > 0 || lever > 0.3) return;
+  lever = 1; sfx('lever');
+  if (bands.includes(null)) {
+    defaultHint();
+    hint[0] = [{ t: 'PAINT ALL 3 BANDS FIRST!', c: '#ffd23f' }];
+    sel = bands.indexOf(null); shake = 0.3; return;
+  }
+  if (bands[0] === 0) {
+    hint = [
+      [{ t: "BAND 1 CAN'T BE BLACK!", c: '#ffd23f' }],
+      [{ t: 'BLACK = 0, AND A NUMBER NEVER', c: '#fff' }],
+      [{ t: 'STARTS WITH 0. TRY AGAIN!', c: '#fff' }],
+    ];
+    shake = 0.3; return;
+  }
+  const { d1, d2, m, v } = puzzle;
+  const made = (bands[0] * 10 + bands[1]) * Math.pow(10, bands[2]);
+  if (made === v) {
+    solved++; rise += 0.3; celebrate = 1.3;
+    fall = Math.min((1 / 45) * Math.pow(1.07, solved), 1 / 12);
+    sfx('good');
+    const praise = ['GREAT!', 'AWESOME!', 'NICE!', 'PERFECT!', 'YOU GOT IT!', 'WOW!'][ri(6)];
+    addFloat(praise, 330, 60, '#7dff8a', 2);
+    for (let i = 0; i < 3; i++) burst(BX[i], 88, COLORS[bands[i]].c, 16, 90, 160);
+    for (let i = 0; i < 6; i++) floats.push({ s: '♥', x: CAP_X + 10 + ri(40), y: capTop() - 4 + ri(10), c: '#ff7aa8', sc: 1, life: 1 + Math.random() });
+    speech = { s: ['WHEE!', 'THANKS!', 'YAY!', 'PHEW!'][ri(4)], life: 1.5 };
+    hint = [
+      [{ t: 'CORRECT! CAPY GOES UP!', c: '#7dff8a' }],
+      [{ t: fmt(v) + (v >= 1000 ? ' = ' + commas(v) + ' Ω' : ''), c: '#ffd23f' }],
+      [{ t: d1 + ' ' + d2 + (m ? ' + ' + '0'.repeat(m) : ' + NO ZEROS'), c: '#fff' }],
+      [seg(d1), { t: ' ' }, seg(d2), { t: ' ' }, seg(m)],
+    ];
+  } else {
+    wrongCount++;
+    wrongMarks = [bands[0] !== d1, bands[1] !== d2, bands[2] !== m];
+    h -= 0.07; shake = 0.45;
+    sfx('bad');
+    speech = { s: 'EEK!', life: 1.2 };
+    addFloat('OOPS!', 330, 60, '#ff6b6b', 2);
+    hint = [
+      [{ t: 'OOPS! CAPY SLIPPED DOWN!', c: '#ff6b6b' }],
+      [{ t: fmt(v) + (v >= 1000 ? ' = ' + commas(v) + ' Ω' : ''), c: '#ffd23f' }],
+      [{ t: 'DIGITS: ' + d1 + ' AND ' + d2, c: '#fff' }],
+      [{ t: m === 0 ? 'THEN NO ZEROS AT ALL' : 'THEN ' + m + ' ZERO' + (m > 1 ? 'S' : '') + ' (' + '0'.repeat(m) + ')', c: '#fff' }],
+    ];
+    if (wrongCount >= 2) hint.push([{ t: 'COLORS: ', c: '#9fb0ff' }, seg(d1), { t: ' ' }, seg(d2), { t: ' ' }, seg(m)]);
+    else hint.push([{ t: 'FIX THE BANDS WITH AN X', c: '#7dd3ff' }]);
+    sel = wrongMarks.indexOf(true);
+  }
+}
+
+function gameOver() {
+  state = 'over'; overT = 0;
+  if (time > best) { best = time; newBest = true; try { localStorage.setItem('capyBest', String(best)); } catch (e) { } }
+}
+
+/* ---------------- update ---------------- */
+function capTop() {
+  let top = Math.round(196 - Math.max(0, Math.min(1, h)) * 150);
+  if (state === 'dunk') top += Math.min(16, Math.floor(dunkT * 24));
+  else top += Math.round(Math.sin(gt * 2) * 1);
+  return top;
+}
+
+function update(dt) {
+  gt += dt;
+  if (state === 'play') {
+    time += dt;
+    if (rise > 0) {
+      const r = Math.min(rise, dt * 0.55); h += r; rise -= r;
+      clankT -= dt; if (clankT <= 0) { sfx('clank'); clankT = 0.07; }
+    } else h -= fall * dt;
+    if (h > 1) { h = 1; rise = 0; }
+    if (celebrate > 0) { celebrate -= dt; if (celebrate <= 0) newPuzzle(); }
+    if (h < 0.22) {
+      warnT -= dt; if (warnT <= 0) { sfx('warn'); warnT = 0.9; }
+      if (!speech || speech.life <= 0) speech = { s: ['HOT HOT!', 'HELP!', 'HURRY!'][ri(3)], life: 1.4 };
+    }
+    if (h <= 0) {
+      h = 0; state = 'dunk'; dunkT = 0; sfx('splash');
+      speech = { s: 'OUCH!', life: 2 };
+      burst(CHX, LAVA, '#ffab2e', 30, 110, 200);
+      burst(CHX, LAVA, '#ffe58a', 15, 90, 200);
+    }
+  } else if (state === 'dunk') {
+    dunkT += dt;
+    if (Math.random() < dt * 30) parts.push({ x: CAP_X + 8 + ri(44), y: capTop() + ri(10), vx: (Math.random() - .5) * 10, vy: -20 - ri(20), g: -10, life: 1, c: '#d8d0d8', s: 2 });
+    if (dunkT > 1.8) gameOver();
+  } else if (state === 'over') overT += dt;
+  else if (state === 'title') { h = 0.75; if (!speech || speech.life < -2) speech = { s: 'HI THERE!', life: 2 }; }
+
+  for (let i = 0; i < 3; i++) fills[i] = Math.min(1, fills[i] + dt * 6);
+  shake = Math.max(0, shake - dt); lever = Math.max(0, lever - dt * 2.2);
+  if (speech) speech.life -= dt;
+
+  // sweat
+  if (state === 'play' && h < 0.35) {
+    sweatT -= dt;
+    if (sweatT <= 0) { sweatT = 0.25; parts.push({ x: CAP_X + 44 + ri(8), y: capTop() + 2, vx: 15 + ri(15), vy: -30, g: 160, life: 0.6, c: '#7fd4ff', s: 2 }); }
+  }
+  blinkT -= dt; if (blinkT < -0.12) blinkT = 2 + Math.random() * 3;
+
+  // lava bubbles
+  bubbleT -= dt;
+  if (bubbleT <= 0) { bubbleT = 0.15 + Math.random() * 0.35; bubbles.push({ x: 4 + ri(168), r: 0, max: 2 + ri(3), t: 0 }); }
+  for (const b of bubbles) { b.t += dt; b.r = Math.min(b.max, b.t * 6); }
+  bubbles = bubbles.filter(b => {
+    if (b.t > b.max / 6 + 0.3) {
+      burst(b.x, surf(b.x) - 2, '#ffd36a', 3, 30, 120);
+      if (Math.random() < 0.15) sfx('pop');
+      return false;
+    }
+    return true;
+  });
+
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const f of floats) { f.y -= 18 * dt; f.life -= dt; }
+  floats = floats.filter(f => f.life > 0);
+}
+
+/* ---------------- draw: scene ---------------- */
+function surf(x) { return LAVA + Math.round(Math.sin(x * 0.09 + gt * 1.8) * 1.6 + Math.sin(x * 0.21 - gt * 2.7)); }
+
+function wheel(cx, cy, r, ang) {
+  fillCircle(cx, cy, r + 1, '#1f222b');
+  fillCircle(cx, cy, r, '#8a92a6');
+  fillCircle(cx, cy, r - 2, '#545b6e');
+  ctx.fillStyle = '#b4bccd';
+  for (let s = 0; s < 3; s++) {
+    const a = ang + s * Math.PI * 2 / 3;
+    for (let k = 0; k < r - 1; k++) ctx.fillRect(Math.round(cx + Math.cos(a) * k), Math.round(cy + Math.sin(a) * k), 1, 1);
+  }
+  rect(cx - 1, cy - 1, 3, 3, '#1f222b');
+}
+
+function chainLinkV(x, y, type) {
+  if (type) { rect(x, y - 1, 1, 7, '#6d737e'); }
+  else { rect(x - 1, y, 3, 1, '#c3c9d4'); rect(x - 1, y + 4, 3, 1, '#8a909c'); rect(x - 1, y, 1, 5, '#c3c9d4'); rect(x + 1, y, 1, 5, '#8a909c'); }
+}
+function chainLinkH(x, y, type) {
+  if (type) { rect(x - 1, y, 7, 1, '#6d737e'); }
+  else { rect(x, y - 1, 5, 1, '#c3c9d4'); rect(x, y + 1, 5, 1, '#8a909c'); rect(x, y - 1, 1, 3, '#c3c9d4'); rect(x + 4, y - 1, 1, 3, '#8a909c'); }
+}
+
+function drawScene() {
+  ctx.drawImage(bg, 0, 0);
+  const top = capTop();
+  const hookY = top + 1;
+
+  // horizontal chain along beam (crank -> pulley)
+  const off = ((top % 10) + 10) % 10;
+  for (let k = -2; k < 14; k++) {
+    const x = 26 + k * 5 + off;
+    if (x < 26 || x > 82) continue;
+    chainLinkH(x, 20, (k + 20) & 1);
+  }
+  wheel(22, 30, 7, -top / 7);
+  thickLine(22, 30, 22 + Math.cos(-top / 7) * 9, 30 + Math.sin(-top / 7) * 9, '#4b5164', 2);
+  fillCircle(Math.round(22 + Math.cos(-top / 7) * 9), Math.round(30 + Math.sin(-top / 7) * 9), 2, '#e03131');
+
+  // vertical chain (moves with capy)
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 24, 176, 300); ctx.clip();
+  for (let k = 1; k < 60; k++) {
+    const y = hookY - k * 5;
+    if (y < 18) break;
+    chainLinkV(CHX, y, k & 1);
+  }
+  ctx.restore();
+  wheel(88, 24, 6, -top / 6);
+
+  // capybara
+  const scared = h < 0.3 && state === 'play';
+  const frame = Math.floor(gt * (scared ? 10 : 3)) % 2;
+  const hot = state === 'dunk' || state === 'over';
+  const spr = hot ? (frame ? capyHotB : capyHotA) : (frame ? capyB : capyA);
+  ctx.drawImage(spr, CAP_X, top, spr.width * 2, spr.height * 2);
+  if (blinkT < 0 && !hot) rect(CAP_X + 44, top + 8, 2, 2, PAL_CAPY.h);
+  // harness strap + hook ring
+  rect(CHX - 2, top + 3, 5, 18, '#3e4352'); rect(CHX - 2, top + 3, 1, 18, '#6b7186');
+  rect(CHX - 10, top + 12, 20, 3, '#3e4352'); rect(CHX - 10, top + 12, 20, 1, '#6b7186');
+  rect(CHX - 1, top - 1, 3, 1, '#c3c9d4'); rect(CHX - 1, top + 2, 3, 1, '#8a909c');
+  rect(CHX - 2, top, 1, 2, '#c3c9d4'); rect(CHX + 2, top, 1, 2, '#8a909c');
+  // the orange
+  ctx.drawImage(orange, CAP_X + 38, top - 9, orange.width * 2, orange.height * 2);
+
+  drawLava();
+
+  // danger flash
+  if (state === 'play' && h < 0.22 && Math.floor(gt * 4) % 2) {
+    ctx.fillStyle = 'rgba(255,40,20,0.35)';
+    ctx.fillRect(0, 0, 176, 3); ctx.fillRect(0, H - 3, 176, 3); ctx.fillRect(0, 0, 3, H); ctx.fillRect(173, 0, 3, H);
+  }
+
+  // speech bubble
+  if (speech && speech.life > 0) {
+    const w = textW(speech.s) + 6;
+    const x = Math.min(CAP_X + 50, 172 - w), y = Math.max(28, top - 16);
+    rect(x - 1, y - 1, w + 2, 11, '#1a1d26'); rect(x, y, w, 9, '#ffffff');
+    rect(x + 3, y + 9, 3, 2, '#1a1d26'); rect(x + 4, y + 9, 1, 1, '#ffffff');
+    text(speech.s, x + 3, y + 2, '#1a1d26');
+  }
+}
+
+function drawLava() {
+  for (let x = 0; x < 176; x += 2) {
+    const s = surf(x);
+    rect(x, s, 2, 2, '#ffe58a');
+    rect(x, s + 2, 2, 4, '#ffab2e');
+    rect(x, s + 6, 2, 10, '#ff6a1a');
+    rect(x, s + 16, 2, H - s - 16, '#d9380f');
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = ((i * 37 + gt * (8 + (i % 5) * 3)) % 196) - 10;
+    const y = 238 + ((i * 13) % 28);
+    rect(Math.floor(x), y, 4 + (i % 3) * 2, 2, i % 2 ? '#ff8a24' : '#b82a08');
+  }
+  for (const b of bubbles) {
+    const r = Math.round(b.r), y = surf(b.x) - r + 1;
+    if (r > 0) { fillCircle(b.x, y, r, '#ffb02e'); rect(b.x - 1, y - r + 1, 1, 1, '#fff2b0'); }
+  }
+}
+
+/* ---------------- draw: puzzle side ---------------- */
+function drawHUD() {
+  text('TIME ' + mmss(time), 190, 4, '#ffffff', 2, 'l', '#000');
+  text('♥ SAVED ' + solved, 340, 7, '#ff7aa8', 1, 'c', '#000');
+  text('BEST ' + mmss(best), 452, 7, '#ffd23f', 1, 'r', '#000');
+  // speaker icon
+  const x = 461, y = 5;
+  rect(x, y + 2, 2, 3, '#cfd6ea'); rect(x + 2, y + 1, 1, 5, '#cfd6ea'); rect(x + 3, y, 1, 7, '#cfd6ea');
+  if (muted) { rect(x + 5, y + 1, 1, 1, '#ff6b6b'); rect(x + 6, y + 2, 1, 1, '#ff6b6b'); rect(x + 7, y + 3, 1, 1, '#ff6b6b'); rect(x + 8, y + 4, 1, 1, '#ff6b6b'); rect(x + 9, y + 5, 1, 1, '#ff6b6b'); rect(x + 9, y + 1, 1, 1, '#ff6b6b'); rect(x + 8, y + 2, 1, 1, '#ff6b6b'); rect(x + 6, y + 4, 1, 1, '#ff6b6b'); rect(x + 5, y + 5, 1, 1, '#ff6b6b'); }
+  else { rect(x + 5, y + 2, 1, 3, '#cfd6ea'); rect(x + 7, y + 1, 1, 5, '#cfd6ea'); }
+}
+
+function drawTarget() {
+  panel(190, 18, 280, 37);
+  text('MAKE THIS RESISTOR:', 330, 21, '#9fb0ff', 1, 'c');
+  if (!puzzle) return;
+  text(fmt(puzzle.v), 330, 29, '#ffd23f', 3, 'c', '#5a3a00');
+  if (puzzle.v >= 1000) text('= ' + commas(puzzle.v) + ' Ω', 330, 46, '#c7cff5', 1, 'c');
+}
+
+function bandRect(x, col, fh) {
+  rect(x, 71, 12, fh, col.c);
+  if (fh > 4) rect(x, 73, 12, Math.min(3, fh - 4), col.hi);
+  if (fh >= 34) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, 101, 12, 4); }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, 71, 1, fh);
+}
+
+function drawResistor() {
+  const ox = shake > 0 ? Math.round(Math.sin(gt * 70) * 3 * Math.min(1, shake / 0.3)) : 0;
+  // leads
+  rect(186 + ox, 87, 290, 4, '#6d737a'); rect(186 + ox, 87, 290, 1, '#c5ccd3');
+  // outline
+  rrect(225 + ox, 65, 40, 46, '#3e2c12'); rrect(395 + ox, 65, 40, 46, '#3e2c12');
+  rect(263 + ox, 70, 134, 36, '#3e2c12');
+  // body
+  rrect(226 + ox, 66, 38, 44, '#e3c48c'); rrect(396 + ox, 66, 38, 44, '#e3c48c');
+  rect(264 + ox, 71, 132, 34, '#e3c48c');
+  rect(230 + ox, 68, 30, 3, '#f3dcae'); rect(400 + ox, 68, 30, 3, '#f3dcae'); rect(264 + ox, 73, 132, 3, '#f3dcae');
+  rect(230 + ox, 105, 30, 3, '#c4a36a'); rect(400 + ox, 105, 30, 3, '#c4a36a'); rect(264 + ox, 101, 132, 4, '#c4a36a');
+
+  for (let i = 0; i < 4; i++) {
+    const bx = BX[i] - 6 + ox;
+    if (i === 3) { bandRect(bx, GOLD, 34); continue; }
+    const c = bands[i];
+    if (c === null) {
+      const on = i === sel && state === 'play' && Math.floor(gt * 4) % 2;
+      ctx.fillStyle = on ? '#ffd23f' : '#a88a55';
+      for (let y = 71; y < 105; y += 4) { ctx.fillRect(bx, y, 1, 2); ctx.fillRect(bx + 11, y, 1, 2); }
+      text('?', bx + 6, 85, on ? '#ffd23f' : '#a88a55', 1, 'c');
+    } else {
+      bandRect(bx, COLORS[c], Math.round(34 * fills[i]));
+      if (celebrate > 0 && Math.floor(gt * 12) % 2) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, 71, 12, 34); }
+    }
+    if (wrongMarks[i] && state === 'play') {
+      const cx = bx + 6, cy = 88;
+      for (let k = -4; k <= 4; k++) { rect(cx + k - 1, cy + k - 1, 3, 3, '#fff'); rect(cx + k - 1, cy - k - 1, 3, 3, '#fff'); }
+      for (let k = -4; k <= 4; k++) { rect(cx + k, cy + k, 1, 1, '#e02020'); rect(cx + k, cy - k, 1, 1, '#e02020'); }
+    }
+    if (i === sel && state === 'play' && celebrate <= 0) {
+      const ay = 57 + (Math.floor(gt * 4) % 2);
+      const ax = BX[i] + ox;
+      rect(ax - 3, ay, 7, 1, '#ffd23f'); rect(ax - 2, ay + 1, 5, 1, '#ffd23f'); rect(ax - 1, ay + 2, 3, 1, '#ffd23f'); rect(ax, ay + 3, 1, 1, '#ffd23f');
+    }
+  }
+
+  // labels
+  const names = ['1ST', '2ND', 'ZEROS', 'TOL.'];
+  for (let i = 0; i < 4; i++) {
+    text(names[i], BX[i], 113, i === sel && state === 'play' ? '#ffd23f' : '#7d89b8', 1, 'c');
+    if (i === 3) text('±5%', BX[i], 121, GOLD.c, 1, 'c');
+    else if (bands[i] === null) text('?', BX[i], 121, '#55608a', 1, 'c');
+    else text(String(bands[i]), BX[i], 121, textCol(bands[i]), 1, 'c', '#000');
+  }
+  let made = 'YOU MADE:  ...';
+  if (!bands.includes(null)) made = 'YOU MADE:  ' + fmt((bands[0] * 10 + bands[1]) * Math.pow(10, bands[2]));
+  text(made, 330, 131, '#e6e9f5', 1, 'c', '#000');
+}
+
+function drawPots() {
+  for (let i = 0; i < 10; i++) {
+    const col = COLORS[i];
+    const x = 190 + i * 28;
+    let y = 143;
+    if (hover && hover.type === 'pot' && hover.i === i && !drag) y -= 2;
+    const dimmed = drag && drag.pot === i && drag.moved;
+    if (dimmed) ctx.globalAlpha = 0.4;
+    rect(x - 1, y - 1, 28, 35, '#0b0d14');
+    rect(x, y + 4, 26, 29, '#8790a6');
+    rect(x + 2, y + 4, 3, 29, '#aab2c6');
+    rect(x + 22, y + 4, 4, 29, '#5f677d');
+    rect(x, y + 12, 26, 1, '#5f677d'); rect(x, y + 27, 26, 1, '#5f677d');
+    rect(x, y, 26, 5, col.c);
+    rect(x + 3, y + 1, 9, 1, col.hi);
+    rect(x + 6, y + 5, 3, 4 + (i % 3) * 2, col.c);
+    rect(x + 18, y + 5, 2, 3, col.c);
+    text(String(i), x + 13, y + 15, '#ffffff', 2, 'c', '#1a1d26');
+    ctx.globalAlpha = 1;
+    text(col.name, x + 13, 180, textCol(i), 1, 'c');
+  }
+}
+
+function drawHint() {
+  panel(188, 190, 206, 76);
+  let y = 196;
+  for (const line of hint) {
+    let x = 194;
+    for (const s of line) { text(s.t, x, y, s.c || '#fff'); x += textW(s.t) + (s.t.endsWith(' ') ? 4 : 1); }
+    y += 10;
+  }
+}
+
+function drawLever() {
+  const ready = state === 'play' && !bands.includes(null) && celebrate <= 0;
+  panel(398, 190, 76, 76, ready && Math.floor(gt * 4) % 2 ? '#ffd23f' : '#6a7bbf');
+  rect(405, 240, 62, 20, '#2b3048'); rect(405, 240, 62, 2, '#596080');
+  text('PULL!', 436, 246, ready ? '#ffd23f' : '#ffffff', 2, 'c', '#000');
+  const up = -Math.PI / 2 - 0.45, down = -0.35;
+  const k = Math.sin(Math.min(1, lever) * Math.PI / 2);
+  const a = up + (down - up) * k;
+  const px = 436, py = 238;
+  const hx = px + Math.cos(a) * 32, hy = py + Math.sin(a) * 32;
+  thickLine(px, py, hx, hy, '#1c1f2b', 4);
+  thickLine(px, py, hx, hy, '#c0c6d6', 2);
+  fillCircle(px, py, 4, '#1c1f2b'); fillCircle(px, py, 3, '#596080');
+  fillCircle(Math.round(hx), Math.round(hy), 6, '#4a0808');
+  fillCircle(Math.round(hx), Math.round(hy), 5, '#e03131');
+  rect(Math.round(hx) - 2, Math.round(hy) - 3, 2, 2, '#ff9a9a');
+}
+
+/* ---------------- draw: overlays ---------------- */
+function drawTitle() {
+  ctx.fillStyle = 'rgba(8,6,16,0.78)'; ctx.fillRect(0, 0, W, H);
+  panel(50, 16, 380, 238, '#ff8a24');
+  text('CAPY LAVA RESCUE', 240, 26, '#ffb02e', 3, 'c', '#6a1a00');
+  text('A RESISTOR COLOR CODE GAME', 240, 47, '#9fb0ff', 1, 'c');
+  const L = [
+    ['THE CAPYBARA IS SLOWLY BEING LOWERED INTO THE LAVA!', '#ffffff'],
+    ['READ THE OHMS (Ω) VALUE, THEN PAINT THE 3 BANDS', '#ffffff'],
+    ['BY CLICKING OR DRAGGING THE PAINT BUCKETS.', '#ffffff'],
+    ['PULL THE LEVER: RIGHT ANSWER = CAPY GOES UP!', '#7dff8a'],
+  ];
+  L.forEach((l, i) => text(l[0], 240, 60 + i * 9, l[1], 1, 'c'));
+  // color legend
+  for (let i = 0; i < 10; i++) {
+    const x = 102 + i * 28;
+    rect(x - 1, 101, 26, 18, '#0b0d14');
+    rect(x, 102, 24, 16, COLORS[i].c); rect(x, 102, 24, 2, COLORS[i].hi);
+    text(String(i), x + 12, 105, i >= 3 && i !== 5 && i !== 6 && i !== 7 ? '#1a1a1a' : '#ffffff', 2, 'c');
+    text(COLORS[i].name, x + 12, 122, textCol(i), 1, 'c');
+  }
+  text('BAND 1 = 1ST DIGIT   BAND 2 = 2ND DIGIT   BAND 3 = # OF ZEROS', 240, 136, '#ffd23f', 1, 'c');
+  text('EXAMPLE:  4.7 kΩ = 4,700 Ω = 4  7  +  00', 240, 150, '#c7cff5', 1, 'c');
+  const ex = [[4, 'YELLOW'], [7, 'VIOLET'], [2, 'RED']];
+  let x = 240 - 70;
+  text('→', x - 10, 162, '#c7cff5');
+  ex.forEach(([d, n]) => { text(n, x, 162, COLORS[d].c, 1, 'l', '#000'); x += textW(n) + 8; });
+  text('(2 ZEROS = RED)', x, 162, '#c7cff5');
+  text('KEYS: 0-9 PAINT, ← → PICK BAND, ENTER PULLS, M = SOUND', 240, 180, '#7d89b8', 1, 'c');
+  if (best > 0) text('BEST TIME: ' + mmss(best), 240, 195, '#ffd23f', 1, 'c');
+  if (Math.floor(gt * 2) % 2) text('CLICK TO START!', 240, 222, '#7dff8a', 2, 'c', '#003a10');
+}
+
+function drawOver() {
+  ctx.fillStyle = 'rgba(8,6,16,0.72)'; ctx.fillRect(0, 0, W, H);
+  panel(90, 40, 300, 190, '#ff5a3c');
+  text('OH NO! HOT BATH!', 240, 52, '#ff7a4a', 3, 'c', '#4a0a00');
+  text("DON'T WORRY, CAPY IS OK... JUST A LITTLE TOASTY!", 240, 74, '#c7cff5', 1, 'c');
+  text('YOU KEPT CAPY SAFE FOR', 240, 92, '#ffffff', 1, 'c');
+  text(mmss(time), 240, 102, '#7dff8a', 3, 'c', '#003a10');
+  text('RESISTORS SOLVED: ' + solved, 240, 126, '#ffd23f', 2, 'c', '#000');
+  text('BEST TIME: ' + mmss(best), 240, 146, '#c7cff5', 1, 'c');
+  if (newBest && Math.floor(gt * 4) % 2) text('★ NEW BEST! ★'.replace(/★/g, '♥'), 240, 158, '#ff7aa8', 2, 'c', '#000');
+  if (overT > 0.8 && Math.floor(gt * 2) % 2) text('CLICK TO TRY AGAIN', 240, 200, '#ffffff', 2, 'c', '#000');
+}
+
+function draw() {
+  drawScene();
+  drawHUD(); drawTarget(); drawResistor(); drawPots(); drawHint(); drawLever();
+  for (const p of parts) rect(Math.round(p.x), Math.round(p.y), p.s, p.s, p.c);
+  for (const f of floats) {
+    ctx.globalAlpha = Math.min(1, f.life);
+    text(f.s, f.x, Math.round(f.y), f.c, f.sc, 'c', '#000');
+    ctx.globalAlpha = 1;
+  }
+  if (drag && drag.moved) {
+    const c = COLORS[drag.pot];
+    const x = Math.round(drag.x), y = Math.round(drag.y);
+    fillCircle(x, y, 7, '#0b0d14'); fillCircle(x, y, 6, c.c); rect(x - 3, y - 4, 3, 2, c.hi);
+    rect(x - 1, y + 6, 3, 3, c.c);
+  }
+  if (state === 'title') drawTitle();
+  if (state === 'over') drawOver();
+}
+
+/* ---------------- input ---------------- */
+function toC(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function hitTest(p) {
+  if (p.x >= 456 && p.y < 18) return { type: 'mute' };
+  for (let i = 0; i < 3; i++) if (Math.abs(p.x - BX[i]) <= 10 && p.y >= 54 && p.y <= 127) return { type: 'band', i };
+  for (let i = 0; i < 10; i++) { const x = 190 + i * 28; if (p.x >= x - 1 && p.x < x + 27 && p.y >= 139 && p.y <= 186) return { type: 'pot', i }; }
+  if (p.x >= 398 && p.x <= 474 && p.y >= 190 && p.y <= 266) return { type: 'lever' };
+  return null;
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const p = toC(e); pointer = p; ensureAudio();
+  const hit = hitTest(p);
+  if (hit && hit.type === 'mute') { muted = !muted; return; }
+  if (state === 'title') { startGame(); return; }
+  if (state === 'over') { if (overT > 0.8) startGame(); return; }
+  if (state !== 'play' || !hit) return;
+  if (hit.type === 'band') { sel = hit.i; sfx('tick'); }
+  else if (hit.type === 'pot') { drag = { pot: hit.i, x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } }
+  else if (hit.type === 'lever') pull();
+});
+cv.addEventListener('pointermove', e => {
+  const p = toC(e); pointer = p;
+  hover = hitTest(p);
+  if (drag) { drag.x = p.x; drag.y = p.y; if (Math.hypot(p.x - drag.sx, p.y - drag.sy) > 5) drag.moved = true; }
+  cv.style.cursor = (hover || state !== 'play') ? 'pointer' : 'default';
+});
+cv.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const p = toC(e);
+  if (drag.moved) { const hit = hitTest(p); if (hit && hit.type === 'band') paint(hit.i, drag.pot); }
+  else paint(sel, drag.pot);
+  drag = null;
+});
+cv.addEventListener('pointercancel', () => { drag = null; });
+addEventListener('keydown', e => {
+  ensureAudio();
+  if (e.key === 'm' || e.key === 'M') { muted = !muted; return; }
+  if (state === 'title' && (e.key === 'Enter' || e.key === ' ')) { startGame(); e.preventDefault(); return; }
+  if (state === 'over' && (e.key === 'Enter' || e.key === ' ') && overT > 0.8) { startGame(); e.preventDefault(); return; }
+  if (state !== 'play') return;
+  if (/^[0-9]$/.test(e.key)) paint(sel, +e.key);
+  else if (e.key === 'ArrowLeft') { sel = (sel + 2) % 3; sfx('tick'); }
+  else if (e.key === 'ArrowRight' || e.key === 'Tab') { sel = (sel + 1) % 3; sfx('tick'); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === ' ') { pull(); e.preventDefault(); }
+});
+
+/* ---------------- loop ---------------- */
+defaultHint();
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
